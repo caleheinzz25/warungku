@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="id" translate="yes">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0b6644" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem("warungku_theme_preference") || "system";
+          var isDark =
+            pref === "dark" ||
+            (pref === "system" &&
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          var theme = isDark ? "dark" : "light";
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme;
+        } catch (e) {}
+      })();
+    </script>
+    <meta name="description" content="WarungKu - Aplikasi Kasir POS & Buku Kasbon Warung Sembako" />
+    <link rel="icon" type="image/svg+xml" href="/src/assets/logo.svg" />
+    <link rel="apple-touch-icon" href="/src/assets/logo.svg" />
+    <title>WarungKu - Aplikasi Kasir & Kasbon Warung</title>
+  </head>
+
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    
+    <!-- Google Translate Engine Container -->
+    <div id="google_translate_element" style="display:none;position:absolute;top:-9999px;"></div>
+
+    <style id="gt-suppress-style">
+      #google_translate_element,
+      .skiptranslate,
+      .goog-te-banner-frame,
+      iframe.goog-te-banner-frame,
+      .goog-te-balloon-frame,
+      iframe.goog-te-balloon-frame,
+      #goog-gt-tt,
+      #goog-gt-voting,
+      [id^="goog-gt-"],
+      [class*="VIpgJd-ZVi9od"],
+      [class*="VIpgJd-y673ug"],
+      .goog-tooltip,
+      .goog-tooltip:hover,
+      iframe.VIpgJd-ZVi9od-xl07Ob-OEVmcd,
+      .goog-te-ftab-frame {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        position: absolute !important;
+        top: -9999px !important;
+        left: -9999px !important;
+        width: 0 !important;
+        height: 0 !important;
+        clip: rect(0, 0, 0, 0) !important;
+        z-index: -9999 !important;
+      }
+      body {
+        top: 0px !important;
+      }
+      .goog-text-highlight,
+      font > font,
+      font[style] {
+        background-color: transparent !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        text-decoration: none !important;
+      }
+    </style>
+
+    <div id="root"></div>
+
+    <script type="text/javascript">
+      // Pastikan bahasa sumber dokumen tetap 'id' agar Chrome Translate bekerja di semua halaman
+      (function() {
+        try {
+          document.documentElement.lang = 'id';
+          document.documentElement.setAttribute('translate', 'yes');
+          var lang = localStorage.getItem('warungku_app_lang') || 'id';
+          document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+        } catch(e) {}
+      })();
+    </script>
+    <script src="/src/index.tsx" type="module"></script>
+  </body>
+</html>

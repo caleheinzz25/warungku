@@ -1,0 +1,88 @@
+\chapter{Integrasi Perangkat Keras (Hardware Interoperability)}
+
+\section{Arsitektur Perangkat Keras POS Warungku}
+Untuk menghadirkan pengalaman kasir retail profesional pada skala warung sembako, Warungku mendukung integrasi perangkat keras eksternal: printer struk termal Bluetooth dan pemindai barcode fisik maupun berbasis kamera ponsel pintar.
+
+\section{Printer Termal Bluetooth (ESC/POS)}
+Modul printer diimplementasikan pada dua lapisan: \texttt{src/utils/bluetooth-printer.ts} (lapisan frontend TypeScript) dan \texttt{src-tauri/src/bluetooth.rs} (lapisan backend Rust).
+
+\subsection{Strategi Multi-Platform}
+Karena arsitektur Bluetooth berbeda secara signifikan antara sistem operasi desktop dan mobile, Warungku menerapkan strategi adaptif:
+\begin{enumerate}
+    \item \textbf{Desktop Linux \& Windows}: Menggunakan perintah Tauri yang memanggil modul Rust berbasis library \texttt{btleplug}. Pada Windows, modul menggunakan WinRT Bluetooth API; pada Linux, modul berkomunikasi langsung dengan daemon \texttt{BlueZ} melalui DBus.
+    \item \textbf{Android Mobile}: Chromium WebView pada Android mendukung \textit{Web Bluetooth API} secara native (\texttt{navigator.bluetooth}). Frontend mendeteksi lingkungan Android dan langsung membuka antarmuka pemilihan perangkat Bluetooth bawaan sistem operasi.
+    \item \textbf{Browser / Simulasi Mode}: Jika dijalankan pada browser standar tanpa dukungan Bluetooth, sistem mengalihkan output cetak ke dialog simulasi struk virtual di layar.
+\end{enumerate}
+
+\subsection{Pembangkitan Bytecode ESC/POS}
+Aplikasi menyusun bytecode standar ESC/POS yang kompatibel dengan printer thermal 58mm dan 80mm (seperti Xprinter, EPPOS, Goojprt, Peripage, dan Rongta). Rincian urutan byte kontrol tercantum pada Tabel~\ref{tab:escpos}.
+
+\begin{table}[htbp]
+\centering
+\caption{Bytecode Kontrol ESC/POS pada Warungku}
+\label{tab:escpos}
+\begin{tabular}{lll}
+\toprule
+\textbf{Perintah} & \textbf{Urutan Byte Hex} & \textbf{Fungsi} \\
+\midrule
+Inisialisasi & \texttt{0x1B, 0x40} & Mereset memori printer ke kondisi awal (\texttt{ESC @}) \\
+Rata Tengah & \texttt{0x1B, 0x61, 0x01} & Memposisikan teks di tengah struk (\texttt{ESC a 1}) \\
+Rata Kiri & \texttt{0x1B, 0x61, 0x00} & Mengembalikan perataan teks ke kiri (\texttt{ESC a 0}) \\
+Teks Tebal On & \texttt{0x1B, 0x45, 0x01} & Mengaktifkan cetak tebal (\textit{bold}) (\texttt{ESC E 1}) \\
+Teks Tebal Off & \texttt{0x1B, 0x45, 0x00} & Menonaktifkan cetak tebal (\texttt{ESC E 0}) \\
+Ganti Baris & \texttt{0x0A} & \textit{Line Feed} (maju satu baris) \\
+Potong Kertas & \texttt{0x1D, 0x56, 0x42, 0x00} & Perintah potong kertas otomatis (\texttt{GS V}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Format Tata Letak Struk Belanja (Receipt Layout)}
+Struk belanja disusun dengan lebar standar 32 karakter (kertas 58mm) atau 48 karakter (kertas 80mm), dengan tata letak:
+\begin{lstlisting}[caption={Contoh Format Struk Belanja Warungku}]
+================================
+         WARUNG BERKAH          
+  Jl. Sembako No. 12 RT 03/02   
+================================
+No. Struk : #WB-2610-042
+Tanggal   : 16 Okt 2026 14:35
+Kasir     : Pak Ahmad
+Pembeli   : Bu Siti Rahma
+--------------------------------
+Beras Ramos 5kg        72.000
+  2 x 36.000
+Minyakita 2L           32.000
+  1 x 32.000
+Telur 1kg              28.000
+  1 x 28.000
+--------------------------------
+Total Belanja        Rp 132.000
+Bayar Tunai          Rp  50.000
+Sisa Masuk Kasbon    Rp  82.000
+--------------------------------
+Jatuh Tempo Kasbon : 23 Okt 2026
+================================
+  Matur Nuwun Atas Kunjungan &  
+       Amanah Kasbon Anda!      
+================================
+\end{lstlisting}
+
+\section{Pemindai Barcode (Barcode Scanner)}
+Modul scanner diimplementasikan pada \texttt{src/utils/scanner.ts}.
+
+\subsection{Pemindai Kamera Android (Native Mobile)}
+Pada perangkat Android, Warungku memanfaatkan plugin resmi Tauri:
+\begin{lstlisting}[language=bash]
+@tauri-apps/plugin-barcode-scanner
+\end{lstlisting}
+Plugin ini memanggil modul kamera native Android melalui Android CameraX API. Saat tombol \textit{Scan} ditekan, overlay kamera native akan aktif, mendeteksi pola barcode dalam frame video real-time, dan mengembalikan konten teks barcode ke dalam sinyal pencarian kasir.
+
+Format barcode yang didukung meliputi:
+\begin{itemize}
+    \item \textbf{EAN-13 \& EAN-8}: Format kemasan produk retail dan sembako Indonesia.
+    \item \textbf{UPC-A \& UPC-E}: Format produk impor.
+    \item \textbf{Code 128 \& Code 39}: Format label barcode custom cetakan internal warung.
+    \item \textbf{QR Code}: Untuk pembayaran QRIS dinamis dan tautan nota digital.
+\end{itemize}
+
+\subsection{Pemindai Barcode USB Desktop (HID Emulation)}
+Pada PC Desktop atau Laptop, sistem secara otomatis mendukung scanner barcode USB standar (\textit{gun scanner}). Scanner jenis ini beroperasi dalam mode \textit{Human Interface Device (HID) Keyboard Wedge}, yang mentransmisikan angka barcode sebagai rentetan penekanan tombol keyboard yang diakhiri karakter \texttt{Enter} (\texttt{KeyCode 13}). Sistem kasir mendengarkan \textit{event} ini untuk langsung memasukkan barang terkait ke dalam keranjang belanja tanpa memerlukan klik mouse tambahan.

@@ -1,0 +1,136 @@
+\chapter{Instalasi \& Panduan Pengembang}
+
+\section{Persyaratan Sistem (Prerequisites)}
+Sebelum memulai proses instalasi dan pengembangan aplikasi Warungku, pastikan komputer pengembang telah terpasang perangkat lunak berikut:
+
+\begin{itemize}
+    \item \textbf{Runtime JavaScript}: \href{https://bun.sh}{Bun} v1.1+ (disarankan) atau Node.js v20+ LTS.
+    \item \textbf{Rust Toolchain}: \texttt{rustc} dan \texttt{cargo} v1.75+ (\texttt{rustup default stable}).
+    \item \textbf{Paket Dependensi Sistem Linux (Debian / Ubuntu / Pop!\_OS)}:
+\begin{lstlisting}[language=bash]
+sudo apt update
+sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget \
+    file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
+    libudev-dev libdbus-1-dev
+\end{lstlisting}
+    \item \textbf{Android NDK \& SDK} (Khusus untuk kompilasi mobile Android).
+\end{itemize}
+
+\section{Konfigurasi Environment Variable}
+Salin template konfigurasi lingkungan dari \texttt{.env.example} menjadi \texttt{.env}:
+\begin{lstlisting}[language=bash]
+cp .env.example .env
+\end{lstlisting}
+
+Contoh konfigurasi \texttt{.env} lengkap:
+\begin{lstlisting}[caption={Contoh konfigurasi .env Warungku}]
+# Kredensial Akses Supabase
+SUPABASE_URL=https://[YOUR-PROJECT-ID].supabase.co
+SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+SUPABASE_SCHEMA=warungku
+
+# Port & Alamat Server
+PORT=3000
+HOST=0.0.0.0
+
+# Vite Client Envs (Otomatis diekspos ke antarmuka Solid.js)
+VITE_SUPABASE_URL=https://[YOUR-PROJECT-ID].supabase.co
+VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+VITE_SUPABASE_SCHEMA=warungku
+
+# Koneksi Database Direct / Session Pooler (Port 5432)
+DATABASE_URL="postgres://postgres.[PROJECT-ID]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres?options=-csearch_path%3Dwarungku,public"
+\end{lstlisting}
+
+\section{Pengaturan Basis Data Supabase}
+Eksekusi file migrasi SQL di Supabase SQL Editor:
+\begin{enumerate}
+    \item \textbf{Membuat Skema \& Tabel}: Buka file \texttt{supabase/schema.sql}, salin seluruh isinya ke \textit{SQL Editor} Supabase, lalu jalankan (\textit{Run}). Perintah ini akan membuat skema \texttt{warungku}, tabel-tabel relasional, indeks, serta trigger otomatis.
+    \item \textbf{Mengisi Data Sampel / Demo (Opsional)}: Jika ingin menguji aplikasi dengan data contoh (profil toko, akun kasir, katalog sembako awal, dan pelanggan kasbon), jalankan file \texttt{supabase/seed.sql}.
+    \item \textbf{Mereset Skema (Jika Diperlukan)}: Untuk membersihkan seluruh data proyek Warungku tanpa mengganggu proyek lain pada instance Supabase yang sama, jalankan file \texttt{supabase/cleanup.sql}.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    stepNode/.style={rectangle, draw=warungkuPrimary, fill=codeBg, rounded corners=3pt, text centered, minimum height=1cm, minimum width=3.5cm, font=\small},
+    arrow/.style={thick, ->, >=stealth, color=warungkuDark}
+]
+    \node (s1) [stepNode] {1. Jalankan\\ \texttt{schema.sql}};
+    \node (s2) [stepNode, right=1.2cm of s1] {2. Jalankan\\ \texttt{seed.sql} (Opsional)};
+    \node (s3) [stepNode, right=1.2cm of s2] {3. Salin Kredensial\\ ke file \texttt{.env}};
+    \node (s4) [stepNode, below=1.2cm of s2] {4. Jalankan Aplikasi\\ \texttt{bun run tauri dev}};
+
+    \draw [arrow] (s1) -- (s2);
+    \draw [arrow] (s2) -- (s3);
+    \draw [arrow] (s3) |- (s4);
+\end{tikzpicture}
+\caption{Tahapan Inisialisasi Basis Data \& Aplikasi Warungku}
+\label{fig:setup-steps}
+\end{figure}
+
+\section{Menjalankan Aplikasi di Lingkungan Pengembangan}
+Instal dependensi Node/Bun:
+\begin{lstlisting}[language=bash]
+bun install
+\end{lstlisting}
+
+Untuk menjalankan mode web browser cepat:
+\begin{lstlisting}[language=bash]
+bun run dev
+\end{lstlisting}
+Aplikasi akan aktif di \texttt{http://localhost:3000}.
+
+Untuk menjalankan aplikasi lengkap dalam shell native desktop Tauri (Rust):
+\begin{lstlisting}[language=bash]
+bun run tauri dev
+\end{lstlisting}
+
+\section{Prosedur Kompilasi Produksi (Production Build)}
+
+\subsection{Kompilasi Frontend Web}
+Untuk menghasilkan aset web statis yang dioptimalkan (\textit{minified \& chunked}):
+\begin{lstlisting}[language=bash]
+bun run build
+\end{lstlisting}
+Hasil kompilasi akan berada di folder \texttt{dist/}.
+
+\subsection{Kompilasi Desktop Binary (.deb / .AppImage / .exe)}
+Untuk menghasilkan paket installer native desktop:
+\begin{lstlisting}[language=bash]
+bun run tauri build
+\end{lstlisting}
+File installer akan tersimpan di \texttt{src-tauri/target/release/bundle/}.
+
+\subsection{Kompilasi Paket Android (.apk)}
+Untuk menghasilkan paket Android mobile:
+\begin{lstlisting}[language=bash]
+bun run tauri android init
+bun run tauri android build
+\end{lstlisting}
+File APK siap instalasi akan dihasilkan di \texttt{src-tauri/gen/android/app/build/outputs/apk/}.
+
+\section{Panduan Pemecahan Masalah (Troubleshooting)}
+
+\subsection{Error Wayland Protocol 71 pada Linux}
+\textbf{Gejala}: Aplikasi desktop crash saat startup pada lingkungan desktop Wayland (GNOME / KDE) dengan pesan \texttt{Wayland protocol error 71}.\\
+\textbf{Solusi}: Warungku telah mengintegrasikan solusi otomatis pada \texttt{src-tauri/src/lib.rs} dengan menonaktifkan DMABUF renderer:
+\begin{lstlisting}[language=Rust]
+#[cfg(target_os = "linux")]
+{
+    std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+}
+\end{lstlisting}
+
+\subsection{Error \textit{Invalid Input Syntax for Type UUID}}
+\textbf{Gejala}: Gagal menyimpan pelanggan, transaksi kasir, atau barang baru ke database dengan pesan error tipe data UUID.\\
+\textbf{Solusi}: Pastikan menggunakan generator \texttt{generateUUID()} dari \texttt{src/utils/db.ts} alih-alih string ID manual (\texttt{c-Date.now()}). Seluruh pemanggilan fungsi mutasi store kini telah diverifikasi menghasilkan format UUID RFC4122 v4 yang sah.
+
+\subsection{PostgREST Menolak Skema \texttt{warungku}}
+\textbf{Gejala}: Web client menerima respon \texttt{404 Not Found} atau \texttt{PGRST106} saat melakukan query ke endpoint Supabase.\\
+\textbf{Solusi}: Pastikan skema \texttt{warungku} telah dimasukkan ke dalam daftar skema yang diekspos di Supabase Dashboard:
+\begin{enumerate}
+    \item Buka \textbf{Project Settings} $\rightarrow$ \textbf{API} $\rightarrow$ \textbf{Data API Settings}.
+    \item Pada bagian \textbf{Exposed schemas}, tambahkan \texttt{warungku} di samping \texttt{public}.
+    \item Simpan perubahan (\textit{Save}).
+\end{enumerate}

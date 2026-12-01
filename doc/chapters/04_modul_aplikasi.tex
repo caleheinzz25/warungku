@@ -1,0 +1,140 @@
+\chapter{Modul Aplikasi \& Alur Fungsional}
+
+\section{Modul Kasir Pintar (Point of Sale / POS)}
+Modul kasir pintar diimplementasikan pada komponen \texttt{src/components/KasirPage.tsx}. Modul ini dioptimalkan untuk kecepatan transaksi kasir warung sembako dengan alur kerja bebas hambatan (\textit{frictionless workflow}).
+
+\subsection{Fitur Utama Kasir}
+\begin{enumerate}
+    \item \textbf{Katalog Cepat \& Filter Kategori}: Menyediakan tombol filter kategori cepat (\textit{Semua, Pokok, Minuman, Dapur}) dan chip penambahan kuantitas instan sesuai satuan barang (misal kelipatan 5 untuk Indomie).
+    \item \textbf{Input Manual Cepat}: Kasir dapat memasukkan barang non-katalog secara langsung tanpa harus membuka form inventaris lengkap terlebih dahulu.
+    \item \textbf{Pencarian \& Pemindaian Barcode}: Mendukung pencarian teks real-time maupun pemindaian fisik menggunakan scanner barcode USB atau kamera perangkat mobile Android.
+\end{enumerate}
+
+\subsection{Alur Pembayaran \& Logika Otomatisasi Kasbon}
+Kasir mendukung tiga metode pembayaran utama:
+\begin{itemize}
+    \item \textbf{Tunai (Cash)}: Kasir menginput nominal uang fisik yang diserahkan pembeli. Sistem secara otomatis menghitung selisih kembalian secara reaktif.
+    \item \textbf{QRIS}: Nominal uang diterima otomatis disamakan dengan total tagihan belanja tanpa kembalian.
+    \item \textbf{Kasbon}: Jika pembeli adalah warga terdaftar dan uang tunai yang diserahkan kurang dari total tagihan (atau bernilai Rp 0), selisih belanjaan otomatis dicatat sebagai utang piutang baru pada tabel \texttt{warungku.kasbon\_transaksi} dan memperbarui saldo \texttt{warungku.pelanggan.active\_kasbon}.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=1.5cm,
+    stepNode/.style={rectangle, draw=warungkuPrimary, fill=codeBg, rounded corners=3pt, text centered, minimum height=0.9cm, minimum width=3.8cm, font=\small},
+    decision/.style={diamond, draw=warungkuAmber, fill=warungkuAmber!10, text centered, aspect=2, font=\small},
+    arrow/.style={thick, ->, >=stealth, color=warungkuDark}
+]
+    \node (start) [stepNode] {Pilih Barang / Scan Barcode};
+    \node (cart) [stepNode, below=0.8cm of start] {Keranjang Belanja Terkalkulasi};
+    \node (method) [decision, below=0.8cm of cart] {Metode Bayar?};
+    \node (tunai) [stepNode, below left=1.2cm and 0.5cm of method] {Input Uang Tunai\\Hitung Kembalian};
+    \node (kasbon) [stepNode, below right=1.2cm and 0.5cm of method] {Pilih Pelanggan Warga\\Alirkan Saldo Kasbon};
+    \node (finish) [stepNode, below=2.8cm of method] {Cetak Struk ESC/POS\\Kirim Struk WhatsApp};
+
+    \draw [arrow] (start) -- (cart);
+    \draw [arrow] (cart) -- (method);
+    \draw [arrow] (method) -| node[above, font=\scriptsize] {Tunai/QRIS} (tunai);
+    \draw [arrow] (method) -| node[above, font=\scriptsize] {Kasbon / Selisih < 0} (kasbon);
+    \draw [arrow] (tunai) |- (finish);
+    \draw [arrow] (kasbon) |- (finish);
+\end{tikzpicture}
+\caption{Diagram Alur Transaksi Kasir POS Warungku}
+\label{fig:pos-flow}
+\end{figure}
+
+\section{Modul Buku Kasbon Warga}
+Modul Buku Kasbon Warga diimplementasikan pada \texttt{src/components/BukuKasbonPage.tsx} dan \texttt{src/components/DetailKasbonPelangganPage.tsx}. Modul ini mendigitalisasikan buku utang kertas menjadi sistem manajemen piutang berbasis batas waktu (\textit{aging receivables}).
+
+\subsection{Klasifikasi Status Jatuh Tempo}
+Setiap pelanggan dikelompokkan ke dalam 4 kuadran status waktu:
+\begin{itemize}
+    \item \textbf{Aman (\texttt{'aman'})}: Batas tanggal jatuh tempo masih lebih dari 3 hari ke depan. Kartu ditampilkan dengan aksen hijau atau netral.
+    \item \textbf{Mendekati (\texttt{'mendekati'})}: Tanggal jatuh tempo tersisa 1 hingga 2 hari lagi (atau besok). Ditandai dengan aksen kuning/amber sebagai pengingat internal kasir.
+    \item \textbf{Lewat (\texttt{'lewat'})}: Tanggal jatuh tempo telah terlampaui namun kasbon belum lunas. Ditandai dengan aksen merah (\textit{danger alert}).
+    \item \textbf{Lunas (\texttt{'lunas'})}: Saldo kasbon aktif telah bernilai Rp 0 setelah seluruh cicilan dilunasi.
+\end{itemize}
+
+\subsection{Pencatatan Cicilan \& Pelunasan Bertahap}
+Pelanggan dapat mengangsur cicilan dengan fleksibel. Ketika pembayaran angsuran diterima:
+\begin{enumerate}
+    \item Sistem menambahkan record pada tabel \texttt{warungku.kasbon\_cicilan} dengan menyertakan metode bayar (Tunai Warung atau QRIS) serta catatan kasir penerima.
+    \item Saldo \texttt{active\_kasbon} pada tabel \texttt{warungku.pelanggan} dikurangi sebesar nominal cicilan, dan akumulasi \texttt{paid\_cicilan} bertambah.
+    \item Jika sisa utang mencapai Rp 0, status otomatis berubah menjadi \texttt{'lunas'}.
+\end{enumerate}
+
+\subsection{Generator Pesan Penagihan WhatsApp}
+Untuk menjaga hubungan sosial yang harmonis antar tetangga di lingkungan warung, sistem menyediakan penyusun pesan pengingat WhatsApp dengan 3 pilihan gaya bahasa (\textit{tone}):
+\begin{itemize}
+    \item \textbf{Ramah}: Menggunakan salam hangat, ucapan terima kasih atas langganan, dan pengingat tanggal santun.
+    \item \textbf{Wajar}: Format standar dengan rincian total kasbon, cicilan yang sudah masuk, dan sisa tagihan.
+    \item \textbf{Tegas}: Format profesional terstruktur yang mencantumkan batas akhir pembayaran dan nomor rekening transfer toko.
+\end{itemize}
+
+\section{Modul Catat Kasbon Baru}
+Modul pencatatan kasbon baru (\texttt{src/components/CatatKasbonPage.tsx}) memungkinkan kasir mencatat nota utang baru di luar transaksi cepat kasir.
+\begin{itemize}
+    \item \textbf{Penetapan Tanggal Tempo Dinamis}: Kasir dapat memilih opsi cepat berbasis waktu kalender riil: 3 Hari Lagi, 1 Minggu Lagi, Pas Hari Gajian (Tanggal 25), atau pemilihan tanggal khusus.
+    \item \textbf{Dukungan Uang Muka (DP)}: Memfasilitasi pembayaran sebagian di awal saat berbelanja sembako, di mana hanya selisihnya yang dibukukan ke dalam kasbon.
+\end{itemize}
+
+\section{Modul Inventaris \& Persediaan Produk}
+Modul inventaris produk (\texttt{src/components/ProdukPage.tsx}) mengelola seluruh katalog barang dagangan:
+\begin{itemize}
+    \item \textbf{Kalkulasi Margin Otomatis}: Menghitung selisih antara harga beli modal (\texttt{harga\_beli}) dan harga jual konsumen (\texttt{harga\_jual}) serta persentase margin keuntungan per produk.
+    \item \textbf{Peringatan Stok Menipis (\textit{Low Stock Alert})}: Membandingkan kuantitas stok saat ini dengan nilai \texttt{minSafeStock}.
+    \item \textbf{Batas Merah Stok (\textit{Red-Line Stock Warning})}: Peringatan visual khusus jika stok barang berada pada level kritis ($\le 5$ unit atau $\le$ batas minimum) sehingga pemilik segera melakukan kulakan.
+    \item \textbf{Pencatatan Barcode \& SKU}: Setiap barang memiliki nomor SKU unik per toko dan nomor barcode fisik untuk pemindaian scanner.
+\end{itemize}
+
+\section{Modul Rekapitulasi \& Statistik Finansial}
+Modul statistik (\texttt{src/components/StatistikPage.tsx}) menyajikan dashboard finansial warung yang dihitung secara dinamis dari basis data:
+\begin{itemize}
+    \item \textbf{Kalkulasi Omzet Bersih}: Menghitung total penjualan kasir riil berdasarkan periode (Hari Ini, 7 Hari Terakhir, Bulan Ini).
+    \item \textbf{Komposisi Arus Kas}: Membedakan antara kas masuk riil (Tunai + QRIS + Cicilan Kasbon Terbayar) dengan piutang tertahan (Kasbon Baru).
+    \item \textbf{Rasio Kas Sehat (\textit{Health Banner})}: Memantau persentase likuiditas warung dengan membandingkan perputaran uang tunai terhadap total kasbon yang belum tertagih.
+    \item \textbf{Peringkat Produk Terlaris}: Mengagregasikan volume penjualan barang per-SKU untuk mengidentifikasi produk sembako paling diminati pembeli.
+    \item \textbf{Ekspor Data}: Menyediakan kemampuan ekspor data laporan ke format CSV.
+\end{itemize}
+
+\section{Modul Manajemen Cabang Toko (Multi-Toko)}
+Warungku mendukung pengelolaan multi-cabang untuk satu akun pemilik (\textit{Owner}):
+\begin{itemize}
+    \item \textbf{Batas Maksimal 3 Toko}: Pemilik akun dapat membuat dan mengelola hingga 3 cabang toko yang berbeda.
+    \item \textbf{Isolasi Data Cabang}: Seluruh data inventaris, transaksi POS, buku kasbon, dan staf terisolasi rapi berdasarkan \texttt{toko\_id}.
+    \item \textbf{Peralihan Cepat Cabang}: Pemilik dapat berpindah toko secara langsung melalui menu profil tanpa perlu logout.
+\end{itemize}
+
+\section{Modul Manajemen Staf Kasir \& Shift Kerja}
+Untuk warung dengan karyawan kasir, tersedia modul \texttt{StaffManagementPage.tsx}:
+\begin{itemize}
+    \item \textbf{Otentikasi Peran (\textit{Role-Based Access Control})}: Membedakan peran \texttt{pemilik} (akses penuh ke pengaturan toko, laporan keuangan, dan staf) dan \texttt{staff} (akses operasional kasir, kasbon, dan cek produk).
+    \item \textbf{Penugasan Cabang \& Shift}: Setiap staf ditugaskan pada toko tertentu dengan shift kerja spesifik (Pagi, Siang, Malam, atau Full Time).
+    \item \textbf{Kode Akses Staf}: Pengelolaan PIN/password kasir agar transaksi kasir tercatat akuntabel atas nama masing-masing staf.
+\end{itemize}
+
+\section{Modul Riwayat \& Audit Log Aktivitas Staf}
+Modul audit trail diimplementasikan pada \texttt{src/components/profile/HistoryPage.tsx}:
+\begin{itemize}
+    \item \textbf{Pencatatan Otomatis Setiap Aksi}: Setiap transaksi penjualan POS, pembuatan kasbon, pembayaran cicilan kasbon, perubahan stok barang, serta penambahan produk baru secara otomatis dicatat pada riwayat aktivitas.
+    \item \textbf{Metadata Lengkap}: Setiap entri audit log menyimpan waktu (timestamp), ID staf kasir, nama staf pelaksana, tipe aktivitas, deskripsi, dan nominal keuangan terkait.
+    \item \textbf{Penyaringan Cepat (\textit{Filtering})}: Pemilik dapat menyaring riwayat berdasarkan rentang waktu dan staf pelaksana untuk proses audit yang transparan.
+\end{itemize}
+
+\section{Sistem Multi-Bahasa (\textit{Internationalization} / i18n)}
+Warungku mengintegrasikan sistem multi-bahasa lengkap pada modul \texttt{src/i18n/index.ts} dan \texttt{src/utils/language.ts}:
+\begin{itemize}
+    \item \textbf{Dukungan 6 Bahasa}:
+    \begin{enumerate}
+        \item Bahasa Indonesia (\texttt{id}) - Bahasa baku sistem warung.
+        \item English (\texttt{en}) - Bahasa internasional.
+        \item Basa Jawa (\texttt{jw}) - Bahasa daerah penutur Jawa.
+        \item Basa Sunda (\texttt{su}) - Bahasa daerah penutur Sunda.
+        \item Bahasa Arab (\texttt{ar}) - Mendukung orientasi arah teks kanan-ke-kiri (\textit{Right-to-Left / RTL}).
+        \item Mandarin Sederhana (\texttt{zh-CN}) - Bahasa Tionghoa sederhana.
+    \end{enumerate}
+    \item \textbf{Kamus Penerjemahan Dinamis}: Seluruh label UI, petunjuk tombol, deskripsi status kasbon, hingga ringkasan statistik diterjemahkan secara dinamis menggunakan kamus lokal tanpa jeda jaringan.
+    \item \textbf{Penyimpanan Preferensi Persisten}: Pilihan bahasa pengguna disimpan di \texttt{localStorage} sehingga selalu diterapkan saat aplikasi dibuka kembali.
+    \item \textbf{Integrasi Terjemahan Browser}: Mendukung jembatan kompatibilitas dengan fitur Google Chrome Translate.
+\end{itemize}

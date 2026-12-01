@@ -1,0 +1,227 @@
+\chapter{Basis Data \& Skema Relasional}
+
+\section{Struktur Skema dan Kamus Data (Data Dictionary)}
+Seluruh tabel basis data Warungku berada di dalam skema \texttt{warungku}. Bab ini mendokumentasikan secara rinci spesifikasi struktur tabel, relasi, tipe data, dan konstrain yang diterapkan.
+
+\subsection{Tabel \texttt{warungku.toko}}
+Menyimpan data identitas cabang warung atau toko sembako yang terdaftar di dalam sistem.
+\begin{longtable}{llllp{6cm}}
+\caption{Kamus Data Tabel \texttt{warungku.toko}} \label{tab:toko} \\
+\toprule
+\textbf{Kolom} & \textbf{Tipe Data} & \textbf{Null?} & \textbf{Default} & \textbf{Keterangan} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Kolom} & \textbf{Tipe Data} & \textbf{Null?} & \textbf{Default} & \textbf{Keterangan} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{id} & UUID & NO & \texttt{gen\_random\_uuid()} & Kunci primer unik toko \\
+\texttt{name} & TEXT & NO & \textemdash & Nama usaha warung (cth. Warung Berkah) \\
+\texttt{address} & TEXT & YES & NULL & Alamat domisili fisik toko \\
+\texttt{phone} & TEXT & YES & NULL & Nomor telepon / WhatsApp resmi toko \\
+\texttt{pemilik\_id} & UUID & YES & NULL & Foreign key merujuk ke \texttt{warungku.users(id)} \\
+\texttt{created\_at} & TIMESTAMPTZ & NO & \texttt{now()} & Waktu pendaftaran toko \\
+\texttt{updated\_at} & TIMESTAMPTZ & NO & \texttt{now()} & Waktu perubahan data toko terakhir \\
+\bottomrule
+\end{longtable}
+
+\subsection{Tabel \texttt{warungku.users}}
+Menyimpan akun pengguna internal sistem: staf kasir, pengelola toko, dan pemilik warung.
+\begin{longtable}{llllp{6cm}}
+\caption{Kamus Data Tabel \texttt{warungku.users}} \label{tab:users} \\
+\toprule
+\textbf{Kolom} & \textbf{Tipe Data} & \textbf{Null?} & \textbf{Default} & \textbf{Keterangan} \\
+\midrule
+\endfirsthead
+\texttt{id} & UUID & NO & \texttt{gen\_random\_uuid()} & Kunci primer pengguna \\
+\texttt{username} & TEXT & NO & \textemdash & Nama pengguna unik untuk login \\
+\texttt{password} & TEXT & NO & \textemdash & Kata sandi / hash kredensial akun \\
+\texttt{role} & \texttt{user\_role} & NO & \texttt{'staff'} & Nilai enum: \texttt{'admin'}, \texttt{'pemilik'}, \texttt{'staff'} \\
+\texttt{fullname} & TEXT & NO & \textemdash & Nama lengkap pengelola/kasir \\
+\texttt{toko\_id} & UUID & YES & NULL & Foreign key ke \texttt{warungku.toko(id)} \\
+\texttt{phone} & TEXT & YES & NULL & Nomor telepon kasir \\
+\texttt{shift} & TEXT & YES & NULL & Pilihan shift: \texttt{'Pagi'}, \texttt{'Siang'}, \texttt{'Malam'}, \texttt{'Full Time'} \\
+\texttt{status} & TEXT & NO & \texttt{'Offline'} & Status kerja: \texttt{'Aktif'} atau \texttt{'Offline'} \\
+\texttt{created\_at} & TIMESTAMPTZ & NO & \texttt{now()} & Waktu pembuatan akun \\
+\texttt{updated\_at} & TIMESTAMPTZ & NO & \texttt{now()} & Waktu perubahan akun \\
+\bottomrule
+\end{longtable}
+
+\subsection{Tabel \texttt{warungku.barang}}
+Menyimpan persediaan katalog sembako, identifikasi SKU, harga modal, harga jual, dan kontrol stok.
+\begin{longtable}{llllp{6cm}}
+\caption{Kamus Data Tabel \texttt{warungku.barang}} \label{tab:barang} \\
+\toprule
+\textbf{Kolom} & \textbf{Tipe Data} & \textbf{Null?} & \textbf{Default} & \textbf{Keterangan} \\
+\midrule
+\endfirsthead
+\texttt{id} & UUID & NO & \texttt{gen\_random\_uuid()} & Kunci primer unik barang \\
+\texttt{sku} & TEXT & NO & \textemdash & Kode SKU unik per-toko (cth. \texttt{SKU-BRS-05}) \\
+\texttt{name} & TEXT & NO & \textemdash & Nama barang sembako \\
+\texttt{category} & TEXT & NO & \texttt{'Bahan Pokok'} & Kategori barang: beras, dapur, mie, gas, dll. \\
+\texttt{toko\_id} & UUID & NO & \textemdash & Foreign key ke \texttt{warungku.toko(id)} \\
+\texttt{harga\_beli} & NUMERIC(12,2) & NO & 0 & Harga modal beli kulakan $(\ge 0)$ \\
+\texttt{harga\_jual} & NUMERIC(12,2) & NO & 0 & Harga jual ke pembeli $(\ge 0)$ \\
+\texttt{stock} & INTEGER & NO & 0 & Jumlah kuantitas stok saat ini $(\ge 0)$ \\
+\texttt{min\_stock} & INTEGER & NO & 5 & Batas ambang stok menipis $(\ge 0)$ \\
+\texttt{unit} & TEXT & NO & \texttt{'pcs'} & Satuan unit: sak, kg, pouch, bks, tabung, pcs \\
+\texttt{barcode} & TEXT & YES & NULL & Nomor barcode EAN-13/UPC \\
+\texttt{visual\_type} & TEXT & NO & \texttt{'custom'} & Ikon ilustrasi visual: beras, minyak, telur, dll. \\
+\texttt{step\_size} & INTEGER & NO & 1 & Kenaikan kelipatan kasir (cth. 1 atau 5) \\
+\texttt{supplier} & TEXT & YES & NULL & Nama agen grosir atau supplier pemasok \\
+\texttt{created\_at} & TIMESTAMPTZ & NO & \texttt{now()} & Waktu pencatatan barang \\
+\texttt{updated\_at} & TIMESTAMPTZ & NO & \texttt{now()} & Waktu pembaruan stok/harga \\
+\bottomrule
+\end{longtable}
+
+\subsection{Tabel \texttt{warungku.pelanggan}}
+Menyimpan profil warga tetangga yang memiliki akun kasbon piutang di warung.
+\begin{longtable}{llllp{6cm}}
+\caption{Kamus Data Tabel \texttt{warungku.pelanggan}} \label{tab:pelanggan} \\
+\toprule
+\textbf{Kolom} & \textbf{Tipe Data} & \textbf{Null?} & \textbf{Default} & \textbf{Keterangan} \\
+\midrule
+\endfirsthead
+\texttt{id} & UUID & NO & \texttt{gen\_random\_uuid()} & Kunci primer unik pelanggan \\
+\texttt{toko\_id} & UUID & NO & \textemdash & Foreign key ke \texttt{warungku.toko(id)} \\
+\texttt{name} & TEXT & NO & \textemdash & Nama lengkap warga / tetangga \\
+\texttt{initials} & TEXT & YES & NULL & Dua huruf inisial avatar (cth. SR) \\
+\texttt{phone} & TEXT & NO & \textemdash & Nomor telepon / WhatsApp aktif \\
+\texttt{rt\_blok} & TEXT & YES & NULL & Blok rumah dan domisili RT/RW \\
+\texttt{address\_label} & TEXT & YES & NULL & Label ringkas status domisili warga \\
+\texttt{is\_langganan} & BOOLEAN & NO & \texttt{false} & Tanda pelanggan setia / prioritas \\
+\texttt{active\_kasbon} & NUMERIC(12,2) & NO & 0 & Saldo utang kasbon aktif berjalan $(\ge 0)$ \\
+\texttt{total\_initial\_kasbon} & NUMERIC(12,2) & NO & 0 & Total akumulasi kasbon sebelum dicicil \\
+\texttt{paid\_cicilan} & NUMERIC(12,2) & NO & 0 & Total nominal cicilan yang sudah dibayar \\
+\texttt{last\_cicil\_label} & TEXT & YES & NULL & Label waktu pembayaran cicilan terakhir \\
+\texttt{due\_date} & TEXT & YES & NULL & Tanggal jatuh tempo ringkas (cth. 15 Okt) \\
+\texttt{due\_limit\_date} & TEXT & YES & NULL & Tanggal jatuh tempo lengkap \\
+\texttt{due\_status} & TEXT & NO & \texttt{'aman'} & Status tempo: \texttt{'aman'}, \texttt{'mendekati'}, \texttt{'lewat'}, \texttt{'lunas'} \\
+\texttt{due\_badge\_text} & TEXT & YES & NULL & Teks penanda status tempo \\
+\texttt{border\_accent} & TEXT & NO & \texttt{'emerald'} & Warna aksen kartu UI kasbon \\
+\texttt{tx\_code} & TEXT & YES & NULL & Kode transaksi kasbon terbaru \\
+\texttt{avatar\_bg} & TEXT & NO & \texttt{'{\color{gray}\#fee2e2}'} & Warna latar belakang avatar UI \\
+\texttt{avatar\_text} & TEXT & NO & \texttt{'{\color{gray}\#b91c1c}'} & Warna teks inisial avatar UI \\
+\texttt{note} & TEXT & YES & NULL & Catatan janji bayar dari pelanggan \\
+\bottomrule
+\end{longtable}
+
+\subsection{Tabel \texttt{warungku.kasbon\_transaksi}}
+Menyimpan riwayat nota belanjaan sembako yang dimasukkan ke dalam piutang kasbon.
+\begin{longtable}{llllp{6cm}}
+\caption{Kamus Data Tabel \texttt{warungku.kasbon\_transaksi}} \label{tab:kasbon_tx} \\
+\toprule
+\textbf{Kolom} & \textbf{Tipe Data} & \textbf{Null?} & \textbf{Default} & \textbf{Keterangan} \\
+\midrule
+\texttt{id} & UUID & NO & \texttt{gen\_random\_uuid()} & Kunci primer nota kasbon \\
+\texttt{pelanggan\_id} & UUID & NO & \textemdash & Foreign key ke \texttt{warungku.pelanggan(id)} \\
+\texttt{toko\_id} & UUID & NO & \textemdash & Foreign key ke \texttt{warungku.toko(id)} \\
+\texttt{date} & TEXT & NO & \textemdash & Tanggal transaksi dibuat \\
+\texttt{due\_date} & TEXT & NO & \textemdash & Tanggal batas pelunasan belanjaan \\
+\texttt{due\_date\_label} & TEXT & YES & NULL & Label durasi jatuh tempo (cth. 1 Minggu) \\
+\texttt{total\_belanja} & NUMERIC(12,2) & NO & 0 & Total harga seluruh belanjaan \\
+\texttt{dp\_amount} & NUMERIC(12,2) & NO & 0 & Uang muka (DP) tunai yang diserahkan \\
+\texttt{sisa\_kasbon} & NUMERIC(12,2) & NO & 0 & Nominal utang bersih yang dicatat \\
+\texttt{note} & TEXT & YES & NULL & Catatan perjanjian belanja \\
+\texttt{send\_wa} & BOOLEAN & NO & \texttt{false} & Tanda pengiriman nota via WhatsApp \\
+\texttt{items} & JSONB & NO & \texttt{'[]'::jsonb} & Array rincian belanjaan dalam format JSON \\
+\texttt{created\_at} & TIMESTAMPTZ & NO & \texttt{now()} & Waktu pencatatan sistem \\
+\bottomrule
+\end{longtable}
+
+\subsection{Tabel \texttt{warungku.kasbon\_cicilan}}
+Menyimpan rekam jejak pembayaran angsuran cicilan maupun pelunasan utang kasbon.
+\begin{longtable}{llllp{6cm}}
+\caption{Kamus Data Tabel \texttt{warungku.kasbon\_cicilan}} \label{tab:kasbon_cicilan} \\
+\toprule
+\textbf{Kolom} & \textbf{Tipe Data} & \textbf{Null?} & \textbf{Default} & \textbf{Keterangan} \\
+\midrule
+\texttt{id} & UUID & NO & \texttt{gen\_random\_uuid()} & Kunci primer bukti pembayaran \\
+\texttt{pelanggan\_id} & UUID & NO & \textemdash & Foreign key ke \texttt{warungku.pelanggan(id)} \\
+\texttt{toko\_id} & UUID & NO & \textemdash & Foreign key ke \texttt{warungku.toko(id)} \\
+\texttt{type} & TEXT & NO & \texttt{'cicilan'} & Jenis entri: \texttt{'cicilan'} atau \texttt{'awal'} \\
+\texttt{amount} & NUMERIC(12,2) & NO & 0 & Jumlah uang cicilan yang diserahkan \\
+\texttt{method\_label} & TEXT & NO & \texttt{'Tunai'} & Label metode: \texttt{'Tunai Warung'} atau \texttt{'QRIS'} \\
+\texttt{method\_badge\_type} & TEXT & NO & \texttt{'tunai'} & Tipe badge UI (\texttt{'tunai'}, \texttt{'qris'}) \\
+\texttt{subtitle} & TEXT & YES & NULL & Keterangan kasir penerima uang \\
+\texttt{date\_time} & TEXT & YES & NULL & Waktu pembayaran dicatat \\
+\texttt{right\_meta} & TEXT & YES & NULL & Catatan sisa utang saat transaksi dicatat \\
+\texttt{created\_at} & TIMESTAMPTZ & NO & \texttt{now()} & Waktu pembuatan record cicilan \\
+\bottomrule
+\end{longtable}
+
+\subsection{Tabel \texttt{warungku.transaksi}}
+Menyimpan transaksi penjualan kasir Point of Sale (POS) umum maupun kasbon.
+\begin{longtable}{llllp{6cm}}
+\caption{Kamus Data Tabel \texttt{warungku.transaksi}} \label{tab:transaksi} \\
+\toprule
+\textbf{Kolom} & \textbf{Tipe Data} & \textbf{Null?} & \textbf{Default} & \textbf{Keterangan} \\
+\midrule
+\texttt{id} & UUID & NO & \texttt{gen\_random\_uuid()} & Kunci primer transaksi POS \\
+\texttt{invoice\_number} & TEXT & NO & \textemdash & Nomor faktur kasir (cth. \texttt{\#WB-2610-001}) \\
+\texttt{toko\_id} & UUID & NO & \textemdash & Foreign key ke \texttt{warungku.toko(id)} \\
+\texttt{cashier\_name} & TEXT & NO & \textemdash & Nama staf kasir yang melayani \\
+\texttt{customer\_name} & TEXT & YES & NULL & Nama pembeli (\texttt{'Pembeli Umum'} / nama warga) \\
+\texttt{payment\_method} & TEXT & NO & \texttt{'tunai'} & Metode pembayaran: \texttt{'tunai'}, \texttt{'qris'}, \texttt{'kasbon'} \\
+\texttt{total\_price} & NUMERIC(12,2) & NO & 0 & Total harga kotor barang \\
+\texttt{tax} & NUMERIC(12,2) & NO & 0 & Pajak (jika diterapkan) \\
+\texttt{grand\_total} & NUMERIC(12,2) & NO & 0 & Total tagihan akhir yang harus dibayar \\
+\texttt{cash\_received} & NUMERIC(12,2) & NO & 0 & Nominal uang fisik yang diterima kasir \\
+\texttt{change\_returned} & NUMERIC(12,2) & NO & 0 & Nominal uang kembalian pembeli \\
+\texttt{status} & TEXT & NO & \texttt{'active'} & Status transaksi: \texttt{'active'} atau \texttt{'void'} \\
+\texttt{created\_at} & TIMESTAMPTZ & NO & \texttt{now()} & Waktu transaksi dibayar \\
+\bottomrule
+\end{longtable}
+
+\section{Trigger \& Logika Prosedur Tersimpan}
+Untuk menjamin integritas data, sistem basis data menerapkan trigger otomatis:
+
+\subsection{Trigger Pembaruan Timestamp (\texttt{update\_modified\_column})}
+Secara otomatis memperbarui kolom \texttt{updated\_at} setiap kali baris pada tabel \texttt{toko}, \texttt{users}, dan \texttt{barang} mengalami modifikasi data.
+\begin{lstlisting}[caption={Fungsi trigger modtime}]
+CREATE OR REPLACE FUNCTION warungku.update_modified_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = now();
+    RETURN NEW;
+END;
+$$ language 'plpgsql';
+\end{lstlisting}
+
+\subsection{Trigger Pemotongan Stok Otomatis (\texttt{deduct\_stock\_on\_insert})}
+Saat detail transaksi baru dimasukkan ke \texttt{warungku.detail\_transaksi}, trigger otomatis memvalidasi ketersediaan stok fisik barang. Jika stok tidak mencukupi, operasi dibatalkan (\textit{exception}); jika mencukupi, kuantitas stok pada \texttt{warungku.barang} otomatis dikurangi.
+\begin{lstlisting}[caption={Fungsi trigger pemotongan stok}]
+CREATE OR REPLACE FUNCTION warungku.deduct_stock_on_insert()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_current_stock INTEGER;
+BEGIN
+    SELECT stock INTO v_current_stock 
+    FROM warungku.barang 
+    WHERE id = NEW.barang_id FOR UPDATE;
+
+    IF v_current_stock < NEW.quantity THEN
+        RAISE EXCEPTION 'Stok tidak mencukupi untuk barang ID % (Tersedia: %, Diminta: %)', 
+            NEW.barang_id, v_current_stock, NEW.quantity;
+    END IF;
+
+    UPDATE warungku.barang 
+    SET stock = stock - NEW.quantity 
+    WHERE id = NEW.barang_id;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+\end{lstlisting}
+
+\section{Keamanan \& Hak Akses (Row Level Security / RLS)}
+Pada skema \texttt{warungku}, seluruh tabel dapat diamankan menggunakan mekanisme Row Level Security (RLS) PostgreSQL untuk menjamin pemisahan data antar toko:
+\begin{lstlisting}[caption={Konfigurasi RLS dan Perizinan Skema}]
+GRANT USAGE ON SCHEMA warungku TO anon, authenticated, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA warungku TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA warungku 
+    GRANT ALL ON TABLES TO anon, authenticated, service_role;
+\end{lstlisting}
+Penggunaan service role key melewati batasan RLS untuk administrasi backend, sementara JWT anon/authenticated diatur untuk hanya mengakses baris yang memiliki \texttt{toko\_id} sesuai session pengguna.

@@ -1,0 +1,39 @@
+{
+  "name": "warungku",
+  "version": "0.1.0",
+  "description": "",
+  "type": "module",
+  "scripts": {
+    "start": "vite",
+    "dev": "vite",
+    "build": "vite build",
+    "serve": "vite preview",
+    "test": "bun test --timeout 15000",
+    "tauri": "tauri"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@solid-primitives/i18n": "^3.0.1",
+    "@tanstack/solid-form": "^1.33.5",
+    "@tanstack/solid-query": "^5.104.2",
+    "@tanstack/solid-router": "^1.170.39",
+    "@tanstack/solid-store": "^0.11.2",
+    "@tanstack/solid-table": "^9.3.1",
+    "@tanstack/solid-virtual": "^3.13.44",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-barcode-scanner": "^2.4.5",
+    "@tauri-apps/plugin-opener": "^2",
+    "libphonenumber-js": "^1.13.17",
+    "solid-js": "^1.9.3"
+  },
+  "devDependencies": {
+    "@tanstack/router-plugin": "^1.168.43",
+    "@tanstack/solid-router-devtools": "^1.167.2",
+    "@tauri-apps/cli": "^2",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16",
+    "vite-plugin-solid": "^2.11.12"
+  }
+}

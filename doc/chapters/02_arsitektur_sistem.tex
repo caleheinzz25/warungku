@@ -1,0 +1,89 @@
+\chapter{Arsitektur Sistem}
+
+\section{Topologi Arsitektur Keseluruhan}
+Arsitektur Warungku mengadopsi model \textit{client-centric local-first hybrid architecture}. Antarmuka aplikasi berjalan sebagai aplikasi desktop atau mobile berbasis Tauri 2.0 yang mengeksekusi frontend Solid.js dalam webview terisolasi, berkomunikasi secara asinkron dengan modul inti Rust melalui Tauri IPC (\textit{Inter-Process Communication}), dan tersinkronisasi ke cloud database PostgreSQL Supabase.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    box/.style={rectangle, draw=warungkuPrimary, fill=codeBg, rounded corners=3pt, text centered, minimum height=1cm, minimum width=3.2cm, font=\small},
+    dbbox/.style={cylinder, shape border rotate=90, draw=warungkuAmber, fill=codeBg, aspect=0.25, minimum height=1.3cm, minimum width=2.8cm, text centered, font=\small},
+    arrow/.style={thick, ->, >=stealth, color=warungkuDark}
+]
+    % Frontend Layer
+    \node (ui) [box, fill=warungkuPrimary!10] {Solid.js Frontend\\(Signals \& Stores)};
+    \node (adapter) [box, right=1.5cm of ui] {Data Adapter\\(\texttt{src/utils/db.ts})};
+    
+    % Tauri IPC Layer
+    \node (tauri) [box, below=1.2cm of adapter, fill=blue!10] {Tauri 2.0 Rust Core\\(\texttt{src-tauri/src/supabase})};
+    \node (hw) [box, below=1.2cm of ui, fill=purple!10] {Hardware Controller\\(BLE Printer \& Scanner)};
+
+    % Cloud Layer
+    \node (supabase) [dbbox, right=2.0cm of tauri] {Supabase Postgres\\Schema \texttt{warungku.*}};
+
+    % Connections
+    \draw [arrow] (ui) -- node[above, font=\scriptsize] {Signals} (adapter);
+    \draw [arrow] (adapter) -- node[right, font=\scriptsize] {Tauri Invoke / Fetch} (tauri);
+    \draw [arrow] (ui) -- node[left, font=\scriptsize] {ESC/POS \& Scan} (hw);
+    \draw [arrow] (hw) -- node[above, font=\scriptsize] {Native Bridge} (tauri);
+    \draw [arrow] (tauri) -- node[above, font=\scriptsize] {PostgREST / Pooler} (supabase);
+    \draw [arrow] (adapter.north) to [bend left=25] node[above, font=\scriptsize] {Direct Web Fallback} (supabase.north);
+\end{tikzpicture}
+\caption{Diagram Blok Arsitektur Sistem Warungku}
+\label{fig:system-architecture}
+\end{figure}
+
+\section{Konsep Multi-Project Database Namespace (\texttt{warungku.*})}
+Salah satu keunggulan utama dari arsitektur backend Warungku adalah kemampuannya berbagi satu instance Supabase yang sama dengan proyek lain (seperti \texttt{retailhub} atau proyek masa depan lainnya) tanpa risiko konflik tabel (\textit{table collisions}).
+
+\subsection{Isolasi Skema PostgreSQL}
+Secara default, PostgreSQL menempatkan tabel pada skema \texttt{public}. Pada Warungku, seluruh objek basis data (tabel, view, trigger, fungsi, dan tipe enumerasi) ditempatkan secara terisolasi di dalam skema khusus bernama \texttt{warungku}.
+\begin{lstlisting}[caption={Pembuatan skema terisolasi pada PostgreSQL}]
+CREATE SCHEMA IF NOT EXISTS warungku;
+-- Seluruh tabel dibuat dengan awalan skema warungku.*
+CREATE TABLE warungku.toko (...);
+CREATE TABLE warungku.barang (...);
+CREATE TABLE warungku.pelanggan (...);
+\end{lstlisting}
+
+\subsection{Routing PostgREST via Header Profil}
+Supabase mengekspos API REST menggunakan PostgREST. Untuk mengarahkan kueri ke skema \texttt{warungku} alih-alih skema default \texttt{public}, modul klien pada frontend dan Rust menyisipkan header HTTP berikut:
+\begin{itemize}
+    \item \texttt{Accept-Profile: warungku} \textemdash{} Memberi tahu PostgREST untuk membaca skema \texttt{warungku} saat operasi \texttt{SELECT}.
+    \item \texttt{Content-Profile: warungku} \textemdash{} Memberi tahu PostgREST untuk menulis data ke skema \texttt{warungku} saat operasi \texttt{INSERT}, \texttt{UPDATE}, atau \texttt{DELETE}.
+\end{itemize}
+
+Contoh implementasi pada Rust Tauri backend (\texttt{src-tauri/src/supabase/db.rs}):
+\begin{lstlisting}[language=Rust, caption={Penyisipan header Profile di Rust reqwest client}]
+if !schema.is_empty() && schema != "public" {
+    if let Ok(val) = reqwest::header::HeaderValue::from_str(&schema) {
+        headers.insert("Content-Profile", val.clone());
+        headers.insert("Accept-Profile", val);
+    }
+}
+\end{lstlisting}
+
+\subsection{Mode Koneksi: Session Pooler vs Direct}
+Untuk koneksi langsung berbasis TCP (seperti menggunakan driver SQL langsung atau Prisma/SeaORM), Supabase menyediakan Connection Pooler (PgBouncer). Pada Warungku, mode yang disarankan adalah \textbf{Session Pooler} (Port 5432) atau \textbf{Direct Connection} (Port 5432) dengan parameter \texttt{search\_path}:
+\begin{lstlisting}[caption={Format URI Database dengan Search Path Namespace}]
+DATABASE_URL="postgres://postgres.[PROJECT]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres?options=-csearch_path%3Dwarungku,public"
+\end{lstlisting}
+Parameter \texttt{options=-csearch\_path\%3Dwarungku,public} memastikan bahwa setiap kueri SQL otomatis memprioritaskan tabel-tabel di dalam skema \texttt{warungku}.
+
+\section{Mekanisme Akses Data Hibrida (Hybrid Data Layer)}
+Modul antarmuka \texttt{src/utils/db.ts} bertindak sebagai \textit{data access layer} cerdas dengan hierarki eksekusi:
+\begin{enumerate}
+    \item \textbf{Tauri Native Shell}: Jika aplikasi berjalan di dalam shell desktop atau mobile Tauri (\texttt{isTauri = true}), kueri dieksekusi melalui perintah Rust (\texttt{supabase\_select}, \texttt{supabase\_insert}, dll.). Modul Rust melakukan koneksi HTTP native yang tidak terhalang oleh pembatasan CORS web browser.
+    \item \textbf{Web Browser Direct}: Jika dijalankan pada browser web biasa, modul menggunakan \texttt{window.fetch} langsung ke endpoint Supabase REST dengan header autentikasi anonim atau JWT pengguna.
+    \item \textbf{Resilient Local Fallback}: Jika jaringan internet tidak tersedia atau terjadi kegagalan koneksi, data disimpan secara lokal di dalam \texttt{localStorage} per-tabel sehingga operasional kasir harian tetap dapat berjalan tanpa terputus.
+
+\end{enumerate}
+
+\section{State Management \& Reaktivitas Frontend}
+Warungku memisahkan state aplikasi menjadi dua kategori:
+\begin{itemize}
+    \item \textbf{Global Store (\texttt{warungStore})}: Menggunakan pustaka \texttt{@tanstack/solid-store} untuk menyimpan katalog produk sembako, daftar pelanggan buku kasbon, transaksi penjualan kasir aktif, serta antrean pesan toast.
+    \item \textbf{Local Component Signals}: Menggunakan Solid.js Signals (\texttt{createSignal}) untuk state lokal antarmuka seperti teks pencarian, filter kategori aktif, keranjang belanja sementara, dan modal dialog.
+\end{itemize}
+
+Sinkronisasi otomatis dipicu saat inisialisasi aplikasi melalui fungsi \texttt{syncWarungStoreWithDb()} yang mengambil data terbaru dari tabel \texttt{warungku.barang}, \texttt{warungku.pelanggan}, \texttt{warungku.transaksi}, \texttt{warungku.kasbon\_transaksi}, dan \texttt{warungku.kasbon\_cicilan}.

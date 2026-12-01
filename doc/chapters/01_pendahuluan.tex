@@ -1,0 +1,55 @@
+\chapter{Pendahuluan}
+
+\section{Latar Belakang}
+Sektor usaha mikro, kecil, dan menengah (UMKM) khususnya warung sembako tradisional memegang peranan krusial dalam rantai pasok kebutuhan pokok masyarakat Indonesia. Namun, mayoritas warung tradisional masih mengandalkan pencatatan berbasis kertas untuk pembukuan piutang (\textit{buku kasbon}), persediaan barang dagang, dan perhitungan omzet harian. 
+
+Pencatatan konvensional ini menimbulkan sejumlah kendala operasional yang berulang:
+\begin{enumerate}
+    \item \textbf{Kasbon Macet dan Lupa Tagih}: Catatan buku fisik rentan hilang, rusak, atau terselip, mengakibatkan pemilik warung tidak memiliki kepastian mengenai tanggal jatuh tempo dan riwayat cicilan piutang pelanggan.
+    \item \textbf{Selisih dan Kebocoran Stok}: Tidak adanya peringatan otomatis stok menipis (\textit{minimum stock alert}) dan selisih antara pencatatan kulakan dengan barang terjual.
+    \item \textbf{Ketiadaan Analitik Finansial}: Pemilik warung sulit memisahkan antara omzet kotor, uang tunai riil di laci kasir, saldo uang mengendap di kasbon, dan laba bersih aktual.
+\end{enumerate}
+
+Untuk menjawab tantangan tersebut, dikembangkanlah sistem \textbf{Warungku}. Aplikasi ini merupakan sistem aplikasi kasir pintar (\textit{smart POS}) dan pembukuan kasbon digital terpadu yang dirancang dengan antarmuka ramah pengguna, berkecepatan tinggi, dan dapat beroperasi di berbagai platform (Desktop Linux/Windows serta Mobile Android).
+
+\section{Tujuan Pengembangan}
+Tujuan utama pengembangan sistem Warungku meliputi:
+\begin{itemize}
+    \item Menyediakan sistem kasir POS yang cepat dan responsif dengan integrasi pemindai barcode kamera dan cetak struk termal Bluetooth.
+    \item Mendigitalisasi buku utang warga ke dalam sistem \textit{Buku Kasbon Warga} yang memantau batas jatuh tempo, mencatat cicilan bertahap, dan memfasilitasi notifikasi penagihan via WhatsApp secara santun.
+    \item Mengelola katalog persediaan barang sembako secara otomatis dengan pelacakan harga modal, harga jual, dan margin keuntungan.
+    \item Menghasilkan analitika laba bersih, rasio kas sehat, serta tren penjualan harian dan mingguan secara transparan dan akurat langsung dari basis data.
+\end{itemize}
+
+\section{Tumpukan Teknologi (Technology Stack)}
+Aplikasi Warungku mengadopsi tumpukan teknologi modern berkinerja tinggi:
+
+\begin{table}[htbp]
+\centering
+\caption{Ringkasan Tumpukan Teknologi Warungku}
+\label{tab:tech-stack}
+\begin{tabular}{lll}
+\toprule
+\textbf{Lapisan} & \textbf{Teknologi} & \textbf{Kegunaan \& Rationale} \\
+\midrule
+\textbf{Frontend UI} & Solid.js (TypeScript) & \textit{Fine-grained reactivity} tanpa Virtual DOM, instan dan hemat memori \\
+\textbf{State Management} & TanStack Store & State terpusat reaktif untuk katalog, pelanggan, dan transaksi \\
+\textbf{Routing} & TanStack Router & File-based routing dengan parameter URL aman \\
+\textbf{Desktop / Mobile Shell} & Tauri 2.0 (Rust) & Runtime native ringan, aman, dan memori sangat rendah ($<$ 40MB) \\
+\textbf{Interoperabilitas OS} & Rust Native Plugins & Modul Bluetooth LE (\texttt{btleplug}) \& Kamera Pemindai Barcode \\
+\textbf{Basis Data Backend} & Supabase (PostgreSQL 15+) & Database relasional dengan skema multi-project \texttt{warungku.*} \\
+\textbf{Protokol Cetak} & ESC/POS Protocol & Pengiriman perintah raster/teks mentah ke printer thermal 58mm/80mm \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Sistematika Dokumen}
+Dokumen ini disusun dalam 6 bab utama:
+\begin{itemize}
+    \item \textbf{Bab 1: Pendahuluan} \textemdash{} Latar belakang, tujuan, dan gambaran umum teknologi.
+    \item \textbf{Bab 2: Arsitektur Sistem} \textemdash{} Topologi arsitektur sistem, alur komunikasi antar lapisan, dan konsep multi-project namespace.
+    \item \textbf{Bab 3: Basis Data} \textemdash{} Skema relasional PostgreSQL \texttt{warungku.*}, kamus data setiap tabel, relasi, dan keamanan RLS.
+    \item \textbf{Bab 4: Modul Aplikasi} \textemdash{} Pembahasan arsitektur fungsional POS Kasir, Buku Kasbon, Persediaan, dan Statistik.
+    \item \textbf{Bab 5: Integrasi Perangkat Keras} \textemdash{} Mekanisme komunikasi Bluetooth printer thermal dan kamera pemindai barcode.
+    \item \textbf{Bab 6: Instalasi dan Panduan Pengembang} \textemdash{} Panduan setup lingkungan, migrasi database, kompilasi aplikasi, dan troubleshooting.
+\end{itemize}

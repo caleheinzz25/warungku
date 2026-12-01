@@ -1,0 +1,109 @@
+\documentclass[12pt,a4paper]{report}
+
+% ====================================================================
+% PENGATURAN PAKET DASAR
+% ====================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[indonesian]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows, positioning}
+\usepackage[hidelinks,colorlinks=true,linkcolor=teal,citecolor=blue,urlcolor=teal]{hyperref}
+
+% ====================================================================
+% WARNA TEMA KHAS WARUNGKU
+% ====================================================================
+\definecolor{warungkuPrimary}{HTML}{0B6644}    % Hijau Warung Berkah
+\definecolor{warungkuDark}{HTML}{064E3B}       % Hijau Gelap
+\definecolor{warungkuAmber}{HTML}{B45309}      % Amber / Emas
+\definecolor{warungkuDanger}{HTML}{B91C1C}     % Merah Peringatan
+\definecolor{codeBg}{HTML}{F8FAFC}             % Abu Latar Kode
+\definecolor{codeFrame}{HTML}{CBD5E1}          % Border Kode
+
+% ====================================================================
+% KONFIGURASI LISTING KODE
+% ====================================================================
+\lstset{
+  backgroundcolor=\color{codeBg},
+  basicstyle=\ttfamily\footnotesize,
+  breakatwhitespace=false,
+  breaklines=true,
+  captionpos=b,
+  commentstyle=\color{gray}\itshape,
+  frame=single,
+  rulecolor=\color{codeFrame},
+  keepspaces=true,
+  keywordstyle=\color{warungkuPrimary}\bfseries,
+  numbers=left,
+  numbersep=7pt,
+  numberstyle=\tiny\color{gray},
+  showspaces=false,
+  showstringspaces=false,
+  showtabs=false,
+  stringstyle=\color{warungkuAmber},
+  tabsize=2,
+  language=SQL
+}
+
+% ====================================================================
+% HEADER & FOOTER
+% ====================================================================
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textbf{\color{warungkuPrimary}Warungku} \textemdash{} Dokumentasi Sistem Teknis}
+\fancyhead[R]{\small\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% ====================================================================
+% INFORMASI DOKUMEN
+% ====================================================================
+\title{
+  \vspace{-2cm}
+  \begin{center}
+    {\color{warungkuPrimary}\Huge\bfseries WARUNGKU}\\[0.4cm]
+    {\Large\textbf{Sistem Manajemen Warung, Kasir POS \& Buku Kasbon Digital}}\\[0.2cm]
+    {\normalsize\textbf{Arsitektur Teknis, Dokumentasi Skema Database Multi-Project, dan Manual Pengembang}}\\[1.5cm]
+    \rule{\linewidth}{1.5pt}\\[0.8cm]
+  \end{center}
+}
+\author{
+  \textbf{Tim Pengembang Warungku}\\
+  \textit{Fullstack Reactive Desktop \& Mobile Architecture}\\
+  Teknologi: Solid.js $\cdot$ Rust (Tauri 2.0) $\cdot$ Supabase PostgreSQL
+}
+\date{\today}
+
+% ====================================================================
+% DOKUMEN UTAMA
+% ====================================================================
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+Dokumentasi ini menyajikan rancangan komprehensif sistem aplikasi \textbf{Warungku}, sebuah solusi manajemen retail dan warung sembako modern yang dirancang untuk platform Desktop dan Mobile. Sistem ini mengintegrasikan kasir \textit{Point of Sale} (POS), pencatatan persediaan barang (inventaris), modul pembukuan kasbon piutang warga berbasis tanggal jatuh tempo, serta analitika laba rugi berkala. Aplikasi ini dibangun di atas tumpukan teknologi modern: \textbf{Solid.js} untuk antarmuka pengguna reaktif performa tinggi, \textbf{Rust} via framework \textbf{Tauri 2.0} untuk integrasi sistem operasi native dan perangkat keras (printer termal bluetooth serta pemindai barcode kamera), dan \textbf{Supabase / PostgreSQL} dengan arsitektur multi-proyek menggunakan skema terisolasi (\texttt{warungku.*}). Dokumen ini mencakup analisis arsitektur, kamus data dan DDL skema database, rincian implementasi alur data, interoperabilitas perangkat keras, serta panduan instalasi dan deployment.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% Bab-bab dokumentasi
+\input{chapters/01_pendahuluan.tex}
+\input{chapters/02_arsitektur_sistem.tex}
+\input{chapters/03_basis_data.tex}
+\input{chapters/04_modul_aplikasi.tex}
+\input{chapters/05_integrasi_hardware.tex}
+\input{chapters/06_instalasi_dan_panduan.tex}
+
+\end{document}
